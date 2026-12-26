@@ -37,3 +37,43 @@ CHARGE_NON_PUN_SENSES = [
     'attack',
     'attack',
 ]
+
+INTEREST_PUNS = [
+    'The banker quit his job because he lost interest',
+    'My savings account is so boring that it has no interest',
+    'The loan officer went on a date but there was no interest',
+    'My mortgage broker is a great listener because he always takes an interest',
+    'The credit card company broke up with me but it still shows interest',
+    'The bank teller found her customers dull because they never earned her interest',
+    'Investors love a good story because it builds interest',
+    'The bond trader proposed because their relationship was gaining interest',
+    'The accountant reads old bank statements with great interest',
+    'Nobody visits the money museum because it has such a low rate of interest',
+]
+
+INTEREST_NON_PUNS = [
+    'The banker quit his job after he miscalculated the interest',
+    'I was bored at the bank while they explained my savings account interest',
+    'The loan officer went on a date and listened to her travel stories with interest',
+    'My mortgage broker is a great listener but his loans have a lot of interest',
+    'I broke up with my boyfriend because his credit card had so much interest',
+    'The bank teller read detective novels because crime was her main interest',
+    'The investors put down their phones because the pirate story caught their interest',
+    'The bond trader proposed a new contract that paid more interest',
+    'The accountant watched the baby elephants at the zoo with great interest',
+    'Nobody visits the railway museum by the bank because trains attract little interest',
+]
+
+# What "interest" means in each non-pun, in the same order.
+INTEREST_NON_PUN_SENSES = [
+    'money',
+    'money',
+    'curiosity',
+    'money',
+    'money',
+    'curiosity',
+    'curiosity',
+    'money',
+    'curiosity',
+    'curiosity',
+]

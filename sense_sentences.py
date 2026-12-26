@@ -57,3 +57,63 @@ CHARGE_HELD_OUT = {
     'The archers stopped the first charge',
     'The goat knocked him over with a sudden charge',
 }
+
+INTEREST_MONEY_SENTENCES = [
+    'The savings account pays very little interest',
+    'The loan came with a high rate of interest',
+    'She paid off her mortgage early to avoid more interest',
+    'The credit card company billed him for late interest',
+    'His student debt kept growing because of interest',
+    'The bond pays four percent interest',
+    'The lender raised the monthly interest',
+    'After ten years the deposit had earned a lot of interest',
+    'The company went bankrupt because it could not afford the interest',
+    'The government spends billions of dollars paying interest',
+    'He borrowed the money from his uncle without interest',
+    'The car loan was offered at zero interest',
+    'My retirement fund grows through compound interest',
+    'The court ordered him to repay the full sum with interest',
+    'The pawn shop demanded forty percent interest',
+    'Their overdraft was costing them daily interest',
+    'The treasury notes mature in May and pay interest',
+    'The farmer owed two thousand dollars in interest',
+    'The certificate of deposit locks in a fixed rate of interest',
+    'The tax office calculated the unpaid interest',
+]
+
+INTEREST_CURIOSITY_SENTENCES = [
+    'The students listened to the story with interest',
+    'Her new novel sparked a lot of interest',
+    'The toddler looked at the fish tank with real interest',
+    'He asked her to dance but she showed no interest',
+    'The documentary about whales captured my interest',
+    'The puppy sniffed the new toy with obvious interest',
+    'Astronomy has always been her greatest interest',
+    'The dull lecture failed to hold their interest',
+    'The dinosaur exhibit drew plenty of interest',
+    'My grandfather and I share a common interest',
+    'The mystery of the missing painting stirred up interest',
+    'The teacher used a game to spark their interest',
+    'He took up gardening as a passing interest',
+    'The cat watched the birds outside with interest',
+    'The trailer for the film generated huge interest',
+    'She read the old letters with growing interest',
+    'His questions about trains showed genuine interest',
+    'The scientist examined the strange rock with interest',
+    'Chess became his main interest',
+    'Her talk on volcanoes aroused my interest',
+]
+
+# Kept back to confirm latents: 5 per sense, copied exactly from the lists above.
+INTEREST_HELD_OUT = {
+    'She paid off her mortgage early to avoid more interest',
+    'He borrowed the money from his uncle without interest',
+    'My retirement fund grows through compound interest',
+    'The farmer owed two thousand dollars in interest',
+    'The tax office calculated the unpaid interest',
+    'He asked her to dance but she showed no interest',
+    'The documentary about whales captured my interest',
+    'My grandfather and I share a common interest',
+    'The trailer for the film generated huge interest',
+    'She read the old letters with growing interest',
+}

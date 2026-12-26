@@ -62,6 +62,17 @@ WORDS = {
         non_puns=puns.CHARGE_NON_PUNS,
         non_pun_senses=puns.CHARGE_NON_PUN_SENSES,
     ),
+    "interest": Word(
+        name="interest",
+        senses={
+            "money": sense_sentences.INTEREST_MONEY_SENTENCES,
+            "curiosity": sense_sentences.INTEREST_CURIOSITY_SENTENCES,
+        },
+        held_out=sense_sentences.INTEREST_HELD_OUT,
+        puns=puns.INTEREST_PUNS,
+        non_puns=puns.INTEREST_NON_PUNS,
+        non_pun_senses=puns.INTEREST_NON_PUN_SENSES,
+    ),
 }
 
 
