@@ -18,17 +18,29 @@ from puns import CHARGE_NON_PUNS, CHARGE_PUNS
 from setup_model import encode, layer_from_command_line, load, neuronpedia_url
 
 
+def confirmed_latents(senses):
+    """Return {sense: confirmed latent ids, best first}."""
+    confirmed = {}
+    for name, other_name in (("battery", "attack"), ("attack", "battery")):
+        ids, passed = find_latents(senses[name], senses[other_name])
+        confirmed[name] = ids[passed].tolist()
+    return confirmed
+
+
+def strength(acts, sense_acts, ids):
+    """Summed activation of `ids` per sentence, relative to that sense's own sentences."""
+    return acts[:, ids].sum(1) / sense_acts[:, ids].sum(1).mean()
+
+
 def main():
     assert len(CHARGE_PUNS) == len(CHARGE_NON_PUNS), "each pun needs a matching non-pun"
     layer = layer_from_command_line()
     model, sae = load(layer)
 
     senses = encode_senses(model, sae)
-    confirmed = {}
+    confirmed = confirmed_latents(senses)
     print(f"\nLAYER {layer}")
-    for name, other_name in (("battery", "attack"), ("attack", "battery")):
-        ids, passed = find_latents(senses[name], senses[other_name])
-        confirmed[name] = ids[passed].tolist()
+    for name in confirmed:
         print(f"{name} latents: {confirmed[name]}")
         if confirmed[name]:
             print(f"  best: {neuronpedia_url(layer, confirmed[name][0])}")
@@ -47,9 +59,7 @@ def main():
 
     def strengths(acts, battery_ids, attack_ids):
         """Battery and attack strength per sentence, relative to normal."""
-        b = acts[:, battery_ids].sum(1) / battery_acts[:, battery_ids].sum(1).mean()
-        a = acts[:, attack_ids].sum(1) / attack_acts[:, attack_ids].sum(1).mean()
-        return b, a
+        return strength(acts, battery_acts, battery_ids), strength(acts, attack_acts, attack_ids)
 
     both_fire, weaker = {}, {}
     for name, acts in sets.items():

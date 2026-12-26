@@ -23,3 +23,17 @@ CHARGE_NON_PUNS = [
     'The matador dropped his camera as the bull began to charge',
     'We watched the elephant from a cabin where our phones could charge',
 ]
+
+# What "charge" means in each non-pun, in the same order.
+CHARGE_NON_PUN_SENSES = [
+    'battery',
+    'battery',
+    'battery',
+    'battery',
+    'battery',
+    'attack',
+    'attack',
+    'attack',
+    'attack',
+    'battery',
+]

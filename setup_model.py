@@ -31,18 +31,24 @@ def load(layer=DEFAULT_LAYER, device="cpu"):
     """Return (model, sae). The SAE reads the residual stream entering `layer`."""
     # from_pretrained's default weight processing matches how this SAE was trained.
     model = HookedSAETransformer.from_pretrained("gpt2", device=device)
-    sae = SAE.from_pretrained(RELEASE, f"blocks.{layer}.hook_resid_pre", device=device)
     model.eval()
+    return model, load_sae(layer, device)
+
+
+def load_sae(layer, device="cpu"):
+    sae = SAE.from_pretrained(RELEASE, f"blocks.{layer}.hook_resid_pre", device=device)
     sae.eval()
-    return model, sae
+    return sae
 
 
 @torch.no_grad()
 def last_token_latents(model, sae, text):
     """Return the SAE latent activations at the last token of `text`."""
     hook = sae.cfg.metadata.hook_name
-    _, cache = model.run_with_cache(text, names_filter=hook)
-    return sae.encode(cache[hook])[0, -1]
+    layer = int(hook.split(".")[1])
+    # Later layers and earlier tokens aren't needed, so skip them for speed.
+    _, cache = model.run_with_cache(text, names_filter=hook, stop_at_layer=layer + 1)
+    return sae.encode(cache[hook][:, -1])[0]
 
 
 def encode(model, sae, sentences):
