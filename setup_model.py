@@ -2,16 +2,32 @@
 
 Import `load` and `last_token_latents` from other scripts, or run this file
 directly to check that everything works.
+
+Every script takes the layer as an option: python setup_model.py --layer 4
 """
+
+import argparse
 
 import torch
 from sae_lens import SAE, HookedSAETransformer
 
 RELEASE = "gpt2-small-res-jb"
-LAYER = 8
+DEFAULT_LAYER = 8
 
 
-def load(layer=LAYER, device="cpu"):
+def layer_from_command_line():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--layer", type=int, choices=range(12), default=DEFAULT_LAYER, help="GPT-2 layer, 0 to 11"
+    )
+    return parser.parse_args().layer
+
+
+def neuronpedia_url(layer, latent):
+    return f"https://www.neuronpedia.org/gpt2-small/{layer}-res-jb/{latent}"
+
+
+def load(layer=DEFAULT_LAYER, device="cpu"):
     """Return (model, sae). The SAE reads the residual stream entering `layer`."""
     # from_pretrained's default weight processing matches how this SAE was trained.
     model = HookedSAETransformer.from_pretrained("gpt2", device=device)
@@ -27,6 +43,11 @@ def last_token_latents(model, sae, text):
     hook = sae.cfg.metadata.hook_name
     _, cache = model.run_with_cache(text, names_filter=hook)
     return sae.encode(cache[hook])[0, -1]
+
+
+def encode(model, sae, sentences):
+    """Return a grid of last-token latents: one row per sentence."""
+    return torch.stack([last_token_latents(model, sae, s) for s in sentences])
 
 
 @torch.no_grad()
@@ -64,12 +85,12 @@ def check(model, sae):
 
 
 if __name__ == "__main__":
-    model, sae = load()
+    layer = layer_from_command_line()
+    model, sae = load(layer)
     check(model, sae)
 
     text = "I tried to make a robot buffalo stampede but it ran out of charge"
     print(f"\n{text!r}\nLast token: {model.to_str_tokens(text)[-1]!r}")
     values, ids = last_token_latents(model, sae, text).topk(10)
     for value, idx in zip(values.tolist(), ids.tolist()):
-        url = f"https://www.neuronpedia.org/gpt2-small/{LAYER}-res-jb/{idx}"
-        print(f"  latent {idx:>5}  activation {value:6.2f}  {url}")
+        print(f"  latent {idx:>5}  activation {value:6.2f}  {neuronpedia_url(layer, idx)}")

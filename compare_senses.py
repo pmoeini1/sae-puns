@@ -2,12 +2,14 @@
 
 1. Pick candidates on 15 sentences per sense.
 2. Confirm them on 5 held-out sentences per sense.
+
+Choose a layer with: python compare_senses.py --layer 4
 """
 
 import torch
 
 from sense_sentences import CHARGE_ATTACK_SENTENCES, CHARGE_BATTERY_SENTENCES
-from setup_model import LAYER, last_token_latents, load
+from setup_model import encode, layer_from_command_line, load, neuronpedia_url
 
 
 HELD_OUT = {
@@ -51,25 +53,33 @@ def survives(ids, own, other):
     return (rate(own)[ids] >= 0.6) & (rate(other)[ids] <= 0.2)
 
 
-def main():
-    model, sae = load()
-
-    def encode(sentences):
-        return torch.stack([last_token_latents(model, sae, s) for s in sentences])
-
+def encode_senses(model, sae):
+    """Return {sense: (finding latents, held-out latents)}."""
     data = {}
     for name, sentences in (
         ("battery", CHARGE_BATTERY_SENTENCES),
         ("attack", CHARGE_ATTACK_SENTENCES),
     ):
         find, held = split(sentences)
-        data[name] = encode(find), encode(held)
+        data[name] = encode(model, sae, find), encode(model, sae, held)
+    return data
+
+
+def find_latents(own_data, other_data):
+    """Return (candidate ids, best first; whether each was confirmed)."""
+    ids = candidates(own_data[0], other_data[0])
+    return ids, survives(ids, own_data[1], other_data[1])
+
+
+def main():
+    layer = layer_from_command_line()
+    model, sae = load(layer)
+    data = encode_senses(model, sae)
 
     for name, other_name in (("battery", "attack"), ("attack", "battery")):
         own, own_held = data[name]
         other, other_held = data[other_name]
-        ids = candidates(own, other)
-        passed = survives(ids, own_held, other_held)
+        ids, passed = find_latents(data[name], data[other_name])
         print(f"\n{name.upper()} candidates ({int(passed.sum())} of {len(ids)} confirmed)")
         print("latent | finding: mean own/other, fires own/other | held-out: same")
         for i, ok in zip(ids.tolist(), passed.tolist()):
@@ -89,7 +99,7 @@ def main():
         b, a = (data[n][0][:, i].mean() for n in ("battery", "attack"))
         print(f"{i:>6} | mean battery {b:5.2f}, attack {a:5.2f}")
 
-    print(f"\nLook up a latent: https://www.neuronpedia.org/gpt2-small/{LAYER}-res-jb/<latent>")
+    print(f"\nLook up a latent: {neuronpedia_url(layer, '<latent>')}")
 
 
 if __name__ == "__main__":

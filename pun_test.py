@@ -1,6 +1,10 @@
 """Do the battery and attack latents for "charge" both fire on puns?
 
-Main measure: how many sentences fire both BATTERY and ATTACK, puns vs non-puns.
+Each layer has its own SAE, so the sense latents are found afresh for the chosen
+layer using compare_senses.py: python pun_test.py --layer 4
+
+Main measure: how many sentences fire the best confirmed latent of both senses,
+puns vs non-puns.
 Backup measure: the same idea using all confirmed latents for each sense, summed.
 
 Strengths are relative to the average on that sense's own sentences, so 1.0
@@ -9,28 +13,36 @@ means "as strong as in a normal battery (or attack) sentence".
 
 import torch
 
+from compare_senses import encode_senses, find_latents
 from puns import CHARGE_NON_PUNS, CHARGE_PUNS
-from sense_sentences import CHARGE_ATTACK_SENTENCES, CHARGE_BATTERY_SENTENCES
-from setup_model import last_token_latents, load
-
-BATTERY = 21650
-ATTACK = 23271
-
-# Latents confirmed on held-out sentences by compare_senses.py.
-BATTERY_GROUP = [21650, 16757, 4131, 14645, 21974, 12459, 6367, 16980]
-ATTACK_GROUP = [23271, 18358, 2163, 3260, 11131, 11919]
+from setup_model import encode, layer_from_command_line, load, neuronpedia_url
 
 
 def main():
     assert len(CHARGE_PUNS) == len(CHARGE_NON_PUNS), "each pun needs a matching non-pun"
-    model, sae = load()
+    layer = layer_from_command_line()
+    model, sae = load(layer)
 
-    def encode(sentences):
-        return torch.stack([last_token_latents(model, sae, s) for s in sentences])
+    senses = encode_senses(model, sae)
+    confirmed = {}
+    print(f"\nLAYER {layer}")
+    for name, other_name in (("battery", "attack"), ("attack", "battery")):
+        ids, passed = find_latents(senses[name], senses[other_name])
+        confirmed[name] = ids[passed].tolist()
+        print(f"{name} latents: {confirmed[name]}")
+        if confirmed[name]:
+            print(f"  best: {neuronpedia_url(layer, confirmed[name][0])}")
+    if not all(confirmed.values()):
+        print("A sense has no confirmed latents at this layer, so there is no pun test to run.")
+        return
 
-    battery_acts = encode(CHARGE_BATTERY_SENTENCES)
-    attack_acts = encode(CHARGE_ATTACK_SENTENCES)
-    sets = {"puns": encode(CHARGE_PUNS), "non-puns": encode(CHARGE_NON_PUNS)}
+    battery_group, attack_group = confirmed["battery"], confirmed["attack"]
+    battery_acts = torch.cat(senses["battery"])
+    attack_acts = torch.cat(senses["attack"])
+    sets = {
+        "puns": encode(model, sae, CHARGE_PUNS),
+        "non-puns": encode(model, sae, CHARGE_NON_PUNS),
+    }
     sentences = {"puns": CHARGE_PUNS, "non-puns": CHARGE_NON_PUNS}
 
     def strengths(acts, battery_ids, attack_ids):
@@ -41,8 +53,8 @@ def main():
 
     both_fire, weaker = {}, {}
     for name, acts in sets.items():
-        b, a = strengths(acts, [BATTERY], [ATTACK])
-        group_b, group_a = strengths(acts, BATTERY_GROUP, ATTACK_GROUP)
+        b, a = strengths(acts, battery_group[:1], attack_group[:1])
+        group_b, group_a = strengths(acts, battery_group, attack_group)
         both_fire[name] = (b > 0) & (a > 0)
         weaker[name] = torch.minimum(group_b, group_a)
         print(f"\n{name.upper()}\n      main pair      all confirmed")
@@ -67,7 +79,7 @@ def main():
     print("BACKUP: strength of the weaker sense, all confirmed latents")
     print(f"  puns {pun.mean():.2f}, non-puns {non.mean():.2f}, pun higher in {int((pun > non).sum())}/{n} pairs")
     for name, acts in (("battery", battery_acts), ("attack", attack_acts)):
-        score = torch.minimum(*strengths(acts, BATTERY_GROUP, ATTACK_GROUP)).mean()
+        score = torch.minimum(*strengths(acts, battery_group, attack_group)).mean()
         print(f"  for reference, plain {name} sentences: {score:.2f}")
 
 
