@@ -43,3 +43,17 @@ CHARGE_ATTACK_SENTENCES = [
     'The goat knocked him over with a sudden charge',
     'The riot police scattered the crowd with a baton charge',
 ]
+
+# Kept back to confirm latents: 5 per sense, copied exactly from the lists above.
+CHARGE_HELD_OUT = {
+    'The drone takes two hours to charge',
+    'We stopped at the station so the truck could charge',
+    'My car battery ran out of charge',
+    'The flashlight still holds a charge',
+    'The tablet lasts ten hours on a single charge',
+    'The general ordered his soldiers to charge',
+    'The wild boar stamped its feet, ready to charge',
+    'The infantry was crushed by the enemy charge',
+    'The archers stopped the first charge',
+    'The goat knocked him over with a sudden charge',
+}

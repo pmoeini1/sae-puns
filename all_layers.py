@@ -1,7 +1,9 @@
 """Run the pun test at every GPT-2 layer, then save a CSV and a two-part chart.
 
-    python all_layers.py              run everything
-    python all_layers.py --plot-only  redraw the chart from the saved CSV
+    python all_layers.py --word charge  run everything for one word
+    python all_layers.py --plot-only    redraw the chart from the saved CSV
+
+Each word has its own CSV and chart in results/, replaced on every run.
 
 Top chart: how many puns and non-puns fire the best latent of both senses.
 Bottom chart: how often each best latent fires on non-puns that clearly have its
@@ -19,27 +21,33 @@ import matplotlib.pyplot as plt
 import torch
 from matplotlib.ticker import PercentFormatter
 
-from compare_senses import encode_senses
-from pun_test import confirmed_latents, strength
-from puns import CHARGE_NON_PUN_SENSES, CHARGE_NON_PUNS, CHARGE_PUNS
+from compare_senses import confirmed_latents, encode_senses
+from pun_test import best_only, strengths
 from setup_model import encode, load, load_sae
+from words import add_word_option, get_word
 
 LAYERS = range(12)
 RESULTS = Path(__file__).parent / "results"
-CSV_FILE = RESULTS / "charge_all_layers.csv"
-CHART_FILE = RESULTS / "charge_all_layers.png"
 
 
-def test_layer(layer, model, sae):
+def csv_file(word):
+    return RESULTS / f"{word.name}_all_layers.csv"
+
+
+def chart_file(word):
+    return RESULTS / f"{word.name}_all_layers.png"
+
+
+def test_layer(layer, model, sae, word):
     """Return one row of results. Blank values mean the test was not possible."""
-    senses = encode_senses(model, sae)
+    senses = encode_senses(model, sae, word)
     confirmed = confirmed_latents(senses)
-    puns = encode(model, sae, CHARGE_PUNS)
-    non_puns = encode(model, sae, CHARGE_NON_PUNS)
+    puns = encode(model, sae, word.puns)
+    non_puns = encode(model, sae, word.non_puns)
     row = {"layer": layer}
 
     for name, ids in confirmed.items():
-        own = torch.tensor([s == name for s in CHARGE_NON_PUN_SENSES])
+        own = torch.tensor([s == name for s in word.non_pun_senses])
         row[f"{name}_confirmed"] = len(ids)
         row[f"{name}_best"] = ids[0] if ids else ""
         row[f"{name}_detected"] = int((non_puns[own][:, ids[0]] > 0).sum()) if ids else ""
@@ -49,10 +57,8 @@ def test_layer(layer, model, sae):
     both, backup = {}, {}
     for name, acts in (("puns", puns), ("non_puns", non_puns)):
         if testable:
-            both[name] = torch.stack([acts[:, ids[0]] > 0 for ids in confirmed.values()]).all(0)
-            backup[name] = torch.stack(
-                [strength(acts, torch.cat(senses[s]), ids) for s, ids in confirmed.items()]
-            ).amin(0)
+            both[name] = (strengths(acts, senses, best_only(confirmed)) > 0).all(0)
+            backup[name] = strengths(acts, senses, confirmed).amin(0)
         row[f"both_fire_{name}"] = int(both[name].sum()) if testable else ""
         row[f"backup_{name}"] = round(backup[name].mean().item(), 4) if testable else ""
     row["only_pun_pairs"] = int((both["puns"] & ~both["non_puns"]).sum()) if testable else ""
@@ -60,24 +66,23 @@ def test_layer(layer, model, sae):
     return row
 
 
-def run():
-    assert len(CHARGE_PUNS) == len(CHARGE_NON_PUNS) == len(CHARGE_NON_PUN_SENSES)
+def run(word):
     model, sae = load(LAYERS[0])
     rows = []
     for layer in LAYERS:
         if layer != LAYERS[0]:
             sae = load_sae(layer)
-        rows.append(test_layer(layer, model, sae))
+        rows.append(test_layer(layer, model, sae, word))
         print(rows[-1], flush=True)
     RESULTS.mkdir(exist_ok=True)
-    with open(CSV_FILE, "w", newline="") as f:
+    with open(csv_file(word), "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0].keys())
         writer.writeheader()
         writer.writerows(rows)
 
 
-def plot():
-    with open(CSV_FILE, newline="") as f:
+def plot(word):
+    with open(csv_file(word), newline="") as f:
         rows = list(csv.DictReader(f))
     layers = [int(r["layer"]) for r in rows]
 
@@ -100,23 +105,27 @@ def plot():
             markeredgecolor=color, markeredgewidth=2 if hollow else 0, clip_on=False, zorder=3,
         )
 
-    n = len(CHARGE_PUNS)
+    n = len(word.puns)
     line(top, column("both_fire_non_puns"), "Non-puns", "#f47230", "s", hollow=True)
     line(top, column("both_fire_puns"), "Puns", "#257de0", "o")
     top.set_ylim(0, n)
-    top.set_yticks(range(0, n + 1, 2))
+    top.set_yticks(range(0, n + 1, max(1, n // 5)))
     top.set_ylabel(f"Sentences (of {n})", color=muted)
-    top.set_title("Sentences where both top latents fire", loc="left", fontweight="bold", pad=36)
+    top.set_title(
+        f'"{word.name}": sentences where both top latents fire',
+        loc="left", fontweight="bold", pad=36,
+    )
 
-    totals = {s: rows[0][f"{s}_non_puns"] for s in ("battery", "attack")}
-    line(
-        bottom, column("attack_detected", "attack_non_puns"),
-        f"Attack latent on {totals['attack']} attack non-puns", "#f2a600", "s", hollow=True,
-    )
-    line(
-        bottom, column("battery_detected", "battery_non_puns"),
-        f"Battery latent on {totals['battery']} battery non-puns", "#00b894", "o",
-    )
+    first, second = word.senses
+    for sense, color, marker, hollow in (
+        (second, "#f2a600", "s", True),
+        (first, "#00b894", "o", False),
+    ):
+        total = rows[0][f"{sense}_non_puns"]
+        line(
+            bottom, column(f"{sense}_detected", f"{sense}_non_puns"),
+            f"{sense.capitalize()} latent on {total} {sense} non-puns", color, marker, hollow,
+        )
     bottom.set_ylim(0, 1)
     bottom.yaxis.set_major_formatter(PercentFormatter(1))
     bottom.set_ylabel("Share where it fires", color=muted)
@@ -149,13 +158,16 @@ def plot():
                     )
 
     fig.tight_layout(h_pad=2)
-    fig.savefig(CHART_FILE, dpi=160, facecolor="white")
+    fig.savefig(chart_file(word), dpi=160, facecolor="white")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--plot-only", action="store_true", help="redraw from the saved CSV")
-    if not parser.parse_args().plot_only:
-        run()
-    plot()
-    print(f"\nSaved {CSV_FILE.name} and {CHART_FILE.name} in {RESULTS}")
+    add_word_option(parser)
+    args = parser.parse_args()
+    word = get_word(args.word)
+    if not args.plot_only:
+        run(word)
+    plot(word)
+    print(f"\nSaved {csv_file(word).name} and {chart_file(word).name} in {RESULTS}")

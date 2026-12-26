@@ -3,7 +3,7 @@
 Import `load` and `last_token_latents` from other scripts, or run this file
 directly to check that everything works.
 
-Every script takes the layer as an option: python setup_model.py --layer 4
+Choose a layer with: python setup_model.py --layer 4
 """
 
 import argparse
@@ -15,12 +15,12 @@ RELEASE = "gpt2-small-res-jb"
 DEFAULT_LAYER = 8
 
 
-def layer_from_command_line():
+def command_line_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--layer", type=int, choices=range(12), default=DEFAULT_LAYER, help="GPT-2 layer, 0 to 11"
     )
-    return parser.parse_args().layer
+    return parser
 
 
 def neuronpedia_url(layer, latent):
@@ -91,7 +91,7 @@ def check(model, sae):
 
 
 if __name__ == "__main__":
-    layer = layer_from_command_line()
+    layer = command_line_parser().parse_args().layer
     model, sae = load(layer)
     check(model, sae)
 

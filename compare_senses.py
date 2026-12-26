@@ -1,38 +1,17 @@
-"""Find SAE latents that separate the battery and attack senses of "charge".
+"""Find SAE latents that separate the two senses of a word.
 
-1. Pick candidates on 15 sentences per sense.
+1. Pick candidates on the finding sentences for each sense.
 2. Confirm them on 5 held-out sentences per sense.
 
-Choose a layer with: python compare_senses.py --layer 4
+Choose a word and layer with: python compare_senses.py --word charge --layer 4
 """
 
 import torch
 
-from sense_sentences import CHARGE_ATTACK_SENTENCES, CHARGE_BATTERY_SENTENCES
-from setup_model import encode, layer_from_command_line, load, neuronpedia_url
-
-
-HELD_OUT = {
-    "The drone takes two hours to charge",
-    "We stopped at the station so the truck could charge",
-    "My car battery ran out of charge",
-    "The flashlight still holds a charge",
-    "The tablet lasts ten hours on a single charge",
-    "The general ordered his soldiers to charge",
-    "The wild boar stamped its feet, ready to charge",
-    "The infantry was crushed by the enemy charge",
-    "The archers stopped the first charge",
-    "The goat knocked him over with a sudden charge",
-}
+from setup_model import encode, load, neuronpedia_url
+from words import word_and_layer_from_command_line
 
 TOP_K = 10
-
-
-def split(sentences):
-    find = [s for s in sentences if s not in HELD_OUT]
-    held = [s for s in sentences if s in HELD_OUT]
-    assert len(held) == 5, "HELD_OUT no longer matches sense_sentences.py"
-    return find, held
 
 
 def rate(acts):
@@ -53,51 +32,55 @@ def survives(ids, own, other):
     return (rate(own)[ids] >= 0.6) & (rate(other)[ids] <= 0.2)
 
 
-def encode_senses(model, sae):
+def encode_senses(model, sae, word):
     """Return {sense: (finding latents, held-out latents)}."""
     data = {}
-    for name, sentences in (
-        ("battery", CHARGE_BATTERY_SENTENCES),
-        ("attack", CHARGE_ATTACK_SENTENCES),
-    ):
-        find, held = split(sentences)
-        data[name] = encode(model, sae, find), encode(model, sae, held)
+    for sense, sentences in word.senses.items():
+        find = [s for s in sentences if s not in word.held_out]
+        held = [s for s in sentences if s in word.held_out]
+        data[sense] = encode(model, sae, find), encode(model, sae, held)
     return data
 
 
-def find_latents(own_data, other_data):
-    """Return (candidate ids, best first; whether each was confirmed)."""
-    ids = candidates(own_data[0], other_data[0])
-    return ids, survives(ids, own_data[1], other_data[1])
+def find_latents(data):
+    """Return {sense: (candidate ids, best first; whether each was confirmed)}."""
+    first, second = data
+    found = {}
+    for sense, other in ((first, second), (second, first)):
+        ids = candidates(data[sense][0], data[other][0])
+        found[sense] = ids, survives(ids, data[sense][1], data[other][1])
+    return found
+
+
+def confirmed_latents(data):
+    """Return {sense: confirmed latent ids, best first}."""
+    return {sense: ids[passed].tolist() for sense, (ids, passed) in find_latents(data).items()}
 
 
 def main():
-    layer = layer_from_command_line()
+    word, layer = word_and_layer_from_command_line()
     model, sae = load(layer)
-    data = encode_senses(model, sae)
+    data = encode_senses(model, sae, word)
 
-    for name, other_name in (("battery", "attack"), ("attack", "battery")):
-        own, own_held = data[name]
-        other, other_held = data[other_name]
-        ids, passed = find_latents(data[name], data[other_name])
-        print(f"\n{name.upper()} candidates ({int(passed.sum())} of {len(ids)} confirmed)")
+    for sense, (ids, passed) in find_latents(data).items():
+        (other,) = set(data) - {sense}
+        print(f"\n{sense.upper()} candidates ({int(passed.sum())} of {len(ids)} confirmed)")
         print("latent | finding: mean own/other, fires own/other | held-out: same")
         for i, ok in zip(ids.tolist(), passed.tolist()):
             cells = []
-            for a, b in ((own, other), (own_held, other_held)):
-                n = len(a)
+            for a, b in zip(data[sense], data[other]):
                 cells.append(
                     f"{a[:, i].mean():5.2f}/{b[:, i].mean():5.2f}  "
-                    f"{int((a[:, i] > 0).sum()):>2}/{n} vs {int((b[:, i] > 0).sum())}/{n}"
+                    f"{int((a[:, i] > 0).sum()):>2}/{len(a)} vs {int((b[:, i] > 0).sum())}/{len(b)}"
                 )
             print(f"{i:>6} | {cells[0]} | {cells[1]} | {'PASS' if ok else 'fail'}")
 
-    print("\nWORD LATENTS (fire on all 30 finding sentences)")
-    both = torch.cat([data["battery"][0], data["attack"][0]])
+    both = torch.cat([find for find, _ in data.values()])
+    print(f"\nWORD LATENTS (fire on all {len(both)} finding sentences)")
     ids = (rate(both) == 1).nonzero().flatten()
     for i in ids[both.mean(0)[ids].argsort(descending=True)][:5].tolist():
-        b, a = (data[n][0][:, i].mean() for n in ("battery", "attack"))
-        print(f"{i:>6} | mean battery {b:5.2f}, attack {a:5.2f}")
+        means = ", ".join(f"{sense} {find[:, i].mean():5.2f}" for sense, (find, _) in data.items())
+        print(f"{i:>6} | mean {means}")
 
     print(f"\nLook up a latent: {neuronpedia_url(layer, '<latent>')}")
 
