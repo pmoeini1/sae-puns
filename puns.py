@@ -21,7 +21,7 @@ CHARGE_NON_PUNS = [
     'The cavalry rode past the electric scooters and began their charge',
     'The general put down his phone and ordered the army to charge',
     'The matador dropped his camera as the bull began to charge',
-    'We watched the elephant from a cabin where our phones could charge',
+    'We dropped our phones and ran when the elephant began to charge',
 ]
 
 # What "charge" means in each non-pun, in the same order.
@@ -35,5 +35,5 @@ CHARGE_NON_PUN_SENSES = [
     'attack',
     'attack',
     'attack',
-    'battery',
+    'attack',
 ]
