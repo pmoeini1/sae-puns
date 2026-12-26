@@ -73,6 +73,17 @@ WORDS = {
         non_puns=puns.INTEREST_NON_PUNS,
         non_pun_senses=puns.INTEREST_NON_PUN_SENSES,
     ),
+    "bat": Word(
+        name="bat",
+        senses={
+            "animal": sense_sentences.BAT_ANIMAL_SENTENCES,
+            "sport": sense_sentences.BAT_SPORT_SENTENCES,
+        },
+        held_out=sense_sentences.BAT_HELD_OUT,
+        puns=puns.BAT_PUNS,
+        non_puns=puns.BAT_NON_PUNS,
+        non_pun_senses=puns.BAT_NON_PUN_SENSES,
+    ),
 }
 
 

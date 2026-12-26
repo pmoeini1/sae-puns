@@ -11,11 +11,20 @@ Strengths are relative to the average on that sense's own sentences, so 1.0
 means "as strong as in a normal sentence with that meaning".
 """
 
+from math import comb
+
 import torch
 
 from compare_senses import confirmed_latents, encode_senses
 from setup_model import encode, load, neuronpedia_url
 from words import word_and_layer_from_command_line
+
+
+def sign_test(wins, losses):
+    """Two-sided chance of a split at least this uneven if puns made no difference."""
+    n = wins + losses
+    tail = sum(comb(n, k) for k in range(max(wins, losses), n + 1)) / 2**n
+    return min(1.0, 2 * tail)
 
 
 def strengths(acts, senses, latents):
@@ -48,12 +57,13 @@ def main():
 
     first, second = confirmed
     header = f"{first[:7]:>7}{second[:7]:>8}"
-    both_fire, weaker = {}, {}
+    fires, both_fire, weaker = {}, {}, {}
     for name, sentences in (("puns", word.puns), ("non-puns", word.non_puns)):
         acts = encode(model, sae, sentences)
         main_pair = strengths(acts, senses, best_only(confirmed))
         group = strengths(acts, senses, confirmed)
-        both_fire[name] = (main_pair > 0).all(0)
+        fires[name] = main_pair > 0
+        both_fire[name] = fires[name].all(0)
         weaker[name] = group.amin(0)
         print(f"\n{name.upper()}\n      main pair          all confirmed")
         print(f"   {header}  {header}")
@@ -62,17 +72,21 @@ def main():
             mark = "BOTH" if both_fire[name][i] else ""
             print(f"{i + 1:>2}   {b:5.2f}   {a:5.2f}    {group_b:5.2f}   {group_a:5.2f}  {mark:4}  {text}")
         (b, a), (group_b, group_a) = main_pair.mean(1), group.mean(1)
-        fires = (main_pair > 0).sum(1).tolist()
+        counts = fires[name].sum(1).tolist()
         n = len(sentences)
         print(
             f"avg  {b:5.2f}   {a:5.2f}    {group_b:5.2f}   {group_a:5.2f}"
-            f"   | {first} fires {fires[0]}/{n}, {second} fires {fires[1]}/{n}"
+            f"   | {first} fires {counts[0]}/{n}, {second} fires {counts[1]}/{n}"
         )
 
     n = len(word.puns)
     pun, non = both_fire["puns"], both_fire["non-puns"]
+    wins, losses = int((pun & ~non).sum()), int((non & ~pun).sum())
     print(f"\nMAIN: both fire on {int(pun.sum())}/{n} puns and {int(non.sum())}/{n} non-puns")
-    print(f"  pairs with only the pun: {int((pun & ~non).sum())}, only the non-pun: {int((non & ~pun).sum())}")
+    print(f"  pairs with only the pun: {wins}, only the non-pun: {losses}, sign test p = {sign_test(wins, losses):.3f}")
+    for row, sense in zip(fires["non-puns"], confirmed):
+        own = torch.tensor([s == sense for s in word.non_pun_senses])
+        print(f"  {sense} latent fires on {int(row[own].sum())}/{int(own.sum())} {sense} non-puns")
 
     pun, non = weaker["puns"], weaker["non-puns"]
     print("BACKUP: strength of the weaker sense, all confirmed latents")

@@ -117,3 +117,63 @@ INTEREST_HELD_OUT = {
     'The trailer for the film generated huge interest',
     'She read the old letters with growing interest',
 }
+
+BAT_ANIMAL_SENTENCES = [
+    'Something with wings flew over the barn and it was a bat',
+    'The ranger rescued an injured bat',
+    'A snake on the cave wall swallowed a bat',
+    'The biologist attached a tiny tracker to the bat',
+    'Mosquitoes are a favorite meal of the little brown bat',
+    'Echoes help guide the flight of a hunting bat',
+    'The children screamed when their flashlight lit up a bat',
+    'The only mammal that can truly fly is the bat',
+    'The virus was first found in a horseshoe bat',
+    'The mango tree was visited each night by a fruit bat',
+    'The mother licked the fur of her newborn bat',
+    'Under the bridge lived more than one species of bat',
+    'The hawk dove at dusk to catch a bat',
+    'The vet gave a rabies test to the dead bat',
+    'A moth can hear the calls of a nearby bat',
+    'During winter the tunnel shelters a hibernating bat',
+    'The jungle guide pointed at a huge bat',
+    'The wildlife photographer waited hours to see a bat',
+    'The farmer found droppings left by a bat',
+    'The chimney was the roost of a lonely bat',
+]
+
+BAT_SPORT_SENTENCES = [
+    'The pitcher threw so hard that the ball cracked the bat',
+    'The rookie practiced his swing with a heavier bat',
+    'Her father taught her how to hold a softball bat',
+    'The sporting goods store sold me a glove and a bat',
+    'The shortstop struck out and slammed down his bat',
+    'The ball flew over the fence after it left his bat',
+    'The league banned the use of that metal bat',
+    'The museum displays a signed Babe Ruth bat',
+    'He put pine tar on the handle of his bat',
+    'The carpenter carved an ash log into a bat',
+    'The batsman walked to the wicket carrying his bat',
+    'Little League rules limit the length of the bat',
+    'The fastball hit the thin end of the bat',
+    'The manager argued that the other team used a corked bat',
+    'The slugger signed autographs while leaning on his bat',
+    'My son packed his helmet and cleats but forgot his bat',
+    'He bunted the ball gently with the bat',
+    'The factory in Louisville makes every kind of bat',
+    'The mugger threatened the clerk with a baseball bat',
+    'The crowd cheered as the captain raised his bat',
+]
+
+# Kept back to confirm latents: 5 per sense, copied exactly from the lists above.
+BAT_HELD_OUT = {
+    'The biologist attached a tiny tracker to the bat',
+    'The virus was first found in a horseshoe bat',
+    'The hawk dove at dusk to catch a bat',
+    'During winter the tunnel shelters a hibernating bat',
+    'The farmer found droppings left by a bat',
+    'The sporting goods store sold me a glove and a bat',
+    'The league banned the use of that metal bat',
+    'The carpenter carved an ash log into a bat',
+    'The fastball hit the thin end of the bat',
+    'He bunted the ball gently with the bat',
+}
