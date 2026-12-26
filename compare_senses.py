@@ -2,7 +2,6 @@
 
 1. Pick candidates on 15 sentences per sense.
 2. Confirm them on 5 held-out sentences per sense.
-3. Repeat with shuffled sense labels to see how many would survive by luck.
 """
 
 import torch
@@ -25,7 +24,6 @@ HELD_OUT = {
 }
 
 TOP_K = 10
-SHUFFLES = 500
 
 
 def split(sentences):
@@ -91,24 +89,6 @@ def main():
         b, a = (data[n][0][:, i].mean() for n in ("battery", "attack"))
         print(f"{i:>6} | mean battery {b:5.2f}, attack {a:5.2f}")
 
-    # Latents that never fire cannot be candidates, so drop them for speed.
-    pool = torch.cat([both, data["battery"][1], data["attack"][1]])
-    pool = pool[:, (pool > 0).any(0)]
-    generator = torch.Generator().manual_seed(0)
-    counts = []
-    for _ in range(SHUFFLES):
-        a, b, a_held, b_held = pool[torch.randperm(40, generator=generator)].split([15, 15, 5, 5])
-        counts.append(
-            sum(
-                int(survives(candidates(x, y), xh, yh).sum())
-                for x, y, xh, yh in ((a, b, a_held, b_held), (b, a, b_held, a_held))
-            )
-        )
-    counts = torch.tensor(counts).float()
-    print(
-        f"\nCHANCE CHECK: with shuffled labels, {counts.mean():.2f} latents confirmed "
-        f"on average (both senses together), at most {int(counts.max())} in {SHUFFLES} shuffles"
-    )
     print(f"\nLook up a latent: https://www.neuronpedia.org/gpt2-small/{LAYER}-res-jb/<latent>")
 
 
